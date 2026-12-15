@@ -1,4 +1,3 @@
-
 import asyncio
 import threading
 import os
@@ -36,6 +35,7 @@ bot = Bot(token=TOKEN)
 dp = Dispatcher()
 
 ARTICLES_CACHE = {}
+USER_CHOICE = {}
 
 
 def strip_html(text):
@@ -80,7 +80,7 @@ async def load_all():
                         articles = parse_articles(text)
                         ARTICLES_CACHE[doc_key] = articles
                         sample = list(articles.keys())[:5]
-                        print(f"DEBUG {filename}: raw_len={len(raw)} text_len={len(text)} articles={len(articles)} sample={sample}")
+                        print(f"DEBUG {filename}: articles={len(articles)} sample={sample}")
                     else:
                         print(f"DEBUG {filename}: HTTP {resp.status}")
             except Exception as e:
@@ -102,31 +102,75 @@ def split_long(text, max_len=4000):
     return parts
 
 
+def get_menu_kb():
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📜 Конституция", callback_data="doc:constitution")],
+        [InlineKeyboardButton(text="📕 ГК часть 1", callback_data="doc:civil_code_part1")],
+        [InlineKeyboardButton(text="📗 ГК часть 2", callback_data="doc:civil_code_part2")],
+        [InlineKeyboardButton(text="📘 Уголовный кодекс", callback_data="doc:criminal_code")],
+        [InlineKeyboardButton(text="📚 Все документы", callback_data="doc:all")],
+    ])
+
+
 @dp.message(Command("start"))
 async def start(message: types.Message):
-    text = "📚 Доступные документы:\n\n"
-    for name, _ in FILES.values():
-        text += f"• {name}\n"
-    text += "\nВведите номер статьи (например, 15)."
-    await message.answer(text)
+    await message.answer(
+        "📚 *Kodeks Kompas* — справочник по законодательству Узбекистана.\n\n"
+        "Выберите документ для поиска:",
+        reply_markup=get_menu_kb(),
+        parse_mode="Markdown"
+    )
+
+
+@dp.message(Command("menu"))
+async def menu(message: types.Message):
+    await message.answer(
+        "Выберите документ для поиска:",
+        reply_markup=get_menu_kb()
+    )
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("doc:"))
+async def on_doc_choice(callback: types.CallbackQuery):
+    doc_key = callback.data.split(":", 1)[1]
+    USER_CHOICE[callback.from_user.id] = doc_key
+    if doc_key == "all":
+        name = "Все документы"
+    else:
+        name = FILES[doc_key][0]
+    await callback.message.edit_text(
+        f"✅ Выбран документ: *{name}*\n\n"
+        f"Введите номер статьи (например, 15).\n\n"
+        f"Сменить документ: /menu",
+        parse_mode="Markdown"
+    )
+    await callback.answer()
 
 
 @dp.message()
 async def search(message: types.Message):
     query = message.text.strip()
     if not query.isdigit():
-        await message.answer("Пожалуйста, введите номер статьи цифрами.")
+        await message.answer("Пожалуйста, введите номер статьи цифрами. /menu — сменить документ")
         return
 
     if not ARTICLES_CACHE:
         await message.answer("⏳ Загружаю законы, подождите 10–20 секунд...")
         await load_all()
         if not ARTICLES_CACHE:
-            await message.answer("❌ Не удалось загрузить файлы. Проверьте путь GITHUB_RAW.")
+            await message.answer("❌ Не удалось загрузить файлы.")
             return
 
+    choice = USER_CHOICE.get(message.from_user.id, "all")
+    if choice == "all":
+        docs_to_search = list(FILES.keys())
+    else:
+        docs_to_search = [choice]
+
     found_any = False
-    for doc_key, (doc_name, _) in FILES.items():
+    for doc_key in docs_to_search:
+        doc_name = FILES[doc_key][0]
         articles = ARTICLES_CACHE.get(doc_key, {})
         if query in articles:
             found_any = True
@@ -136,7 +180,7 @@ async def search(message: types.Message):
             await asyncio.sleep(0.3)
 
     if not found_any:
-        await message.answer(f"❌ Статья {query} не найдена ни в одном из документов.")
+        await message.answer(f"❌ Статья {query} не найдена. /menu — сменить документ")
 
 
 async def main():
