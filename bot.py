@@ -2,6 +2,7 @@ import asyncio
 import threading
 import os
 import re
+import html as html_lib
 from flask import Flask
 import aiohttp
 from aiogram import Bot, Dispatcher, types
@@ -36,12 +37,22 @@ dp = Dispatcher()
 ARTICLES_CACHE = {}
 
 
+def strip_html(text):
+    text = re.sub(r'<(script|style)[^>]*>.*?</\1>', '', text, flags=re.DOTALL | re.IGNORECASE)
+    text = re.sub(r'</?(p|div|br|tr|h[1-6]|li)[^>]*>', '\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'<[^>]+>', '', text)
+    text = html_lib.unescape(text)
+    text = re.sub(r'[ \t]+', ' ', text)
+    text = re.sub(r'\n\s*\n+', '\n\n', text)
+    return text
+
+
 def parse_articles(text):
-    pattern = re.compile(r'(?im)^\s*статья\s+(\d+(?:\s*[-–—]\s*\d+)?)\s*[.:\-–—\n]')
+    pattern = re.compile(r'(?im)^\s*Статья\s+(\d+(?:[\u2013\u2014-]\d+)?)\b')
     matches = list(pattern.finditer(text))
     articles = {}
     for i, m in enumerate(matches):
-        num = m.group(1).replace(' ', '')
+        num = m.group(1).replace('\u2013', '-').replace('\u2014', '-')
         start = m.start()
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
         articles[num] = text[start:end].strip()
@@ -55,11 +66,12 @@ async def load_all():
             try:
                 async with session.get(url) as resp:
                     if resp.status == 200:
-                        text = await resp.text()
-                        ARTICLES_CACHE[doc_key] = parse_articles(text)
-                        print(f"DEBUG {filename}: len={len(text)} articles={len(ARTICLES_CACHE[doc_key])}")
-                        if not ARTICLES_CACHE[doc_key]:
-                            print(f"DEBUG {filename} HEAD: {text[:300]!r}")
+                        raw = await resp.text()
+                        text = strip_html(raw)
+                        articles = parse_articles(text)
+                        ARTICLES_CACHE[doc_key] = articles
+                        sample = list(articles.keys())[:5]
+                        print(f"DEBUG {filename}: raw_len={len(raw)} text_len={len(text)} articles={len(articles)} sample={sample}")
                     else:
                         print(f"DEBUG {filename}: HTTP {resp.status}")
             except Exception as e:
