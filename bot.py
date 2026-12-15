@@ -8,7 +8,7 @@ import aiohttp
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
 
-app = Flask(name)
+app = Flask('bot')
 
 
 @app.route('/')
