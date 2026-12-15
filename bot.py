@@ -21,7 +21,7 @@ def run_flask():
     app.run(host='0.0.0.0', port=port)
 
 
-TOKEN = "‎9260971850:AAEP9eotx3hkEjFi-CiX6irPpovTZTi2wOI"
+TOKEN = "‎9260971850:AAHGfe0JnjgPcLdJjbZXNEo4qotAXox2gg4"
 GITHUB_RAW = "https://raw.githubusercontent.com/Baho7791/uzbekistan-law-bot/main/laws_data/ru/"
 
 FILES = {
