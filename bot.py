@@ -3,7 +3,7 @@ import threading
 import os
 from flask import Flask
 
-app = Flask(name)
+app = Flask(_name_)
 
 @app.route('/')
 def health():
