@@ -1,3 +1,4 @@
+
 import asyncio
 import threading
 import os
@@ -21,12 +22,12 @@ def run_flask():
     app.run(host='0.0.0.0', port=port)
 
 
-TOKEN = "9260971850:AAEHathq4dxXXBomsI_vmafozg6o2L-TUBs"
+TOKEN = "9260971850:AAEAPDn1bhScTV-pvfU2ByiwltQ_imRngc0"
 GITHUB_RAW = "https://raw.githubusercontent.com/Baho7791/uzbekistan-law-bot/main/laws_data/ru/"
 
 FILES = {
     "constitution": ("Конституция", "constitution_ru.txt"),
-    "civil_code_part1": ("Гражданский кодекс (часть 1)", "civil_code_rru_part1.txt"),
+    "civil_code_part1": ("Гражданский кодекс (часть 1)", "civil_code_ru_part1.txt"),
     "civil_code_part2": ("Гражданский кодекс (часть 2)", "civil_code_ru_part2.txt"),
     "criminal_code": ("Уголовный кодекс", "criminal_code_ru.txt"),
 }
@@ -48,13 +49,21 @@ def strip_html(text):
 
 
 def parse_articles(text):
-    pattern = re.compile(r'(?im)^\s*Статья\s+(\d+(?:[\u2013\u2014-]\d+)?)\b')
-    matches = list(pattern.finditer(text))
+    article_pattern = re.compile(r'(?im)^\s*Статья\s+(\d+(?:[\u2013\u2014-]\d+)?)\b')
+    boundary_pattern = re.compile(r'(?im)^\s*(?:Глава|Раздел)\s+[IVXLC\d]+\s*[\.\s]')
+
+    article_matches = list(article_pattern.finditer(text))
+    boundary_matches = list(boundary_pattern.finditer(text))
+
     articles = {}
-    for i, m in enumerate(matches):
+    for i, m in enumerate(article_matches):
         num = m.group(1).replace('\u2013', '-').replace('\u2014', '-')
         start = m.start()
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        end = article_matches[i + 1].start() if i + 1 < len(article_matches) else len(text)
+        for b in boundary_matches:
+            if b.start() > start and b.start() < end:
+                end = b.start()
+                break
         articles[num] = text[start:end].strip()
     return articles
 
