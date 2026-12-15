@@ -26,7 +26,7 @@ GITHUB_RAW = "https://raw.githubusercontent.com/Baho7791/uzbekistan-law-bot/main
 
 FILES = {
     "constitution": ("Конституция", "constitution_ru.txt"),
-    "civil_code_part1": ("Гражданский кодекс (часть 1)", "civil_code_ru_part1.txt"),
+    "civil_code_part1": ("Гражданский кодекс (часть 1)", "civil_code_rru_part1.txt"),
     "civil_code_part2": ("Гражданский кодекс (часть 2)", "civil_code_ru_part2.txt"),
     "criminal_code": ("Уголовный кодекс", "criminal_code_ru.txt"),
 }
