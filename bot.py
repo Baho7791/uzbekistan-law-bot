@@ -21,7 +21,7 @@ def run_flask():
     app.run(host='0.0.0.0', port=port)
 
 
-TOKEN = os.environ.get("9260971850:AAEAPDn1bhScTV-pvfU2ByiwltQ_imRngc0", "")
+TOKEN = os.environ.get("9260971850:AAEAPDn1bhScTV-pvfU2ByiwltQ_imRngc0", "")print(f"DEBUG_TOKEN len={len(TOKEN)} first={TOKEN[:6]!r} last={TOKEN[-4:]!r}")
 GITHUB_RAW = "https://raw.githubusercontent.com/Baho7791/uzbekistan-law-bot/main/laws_data/ru/"
 
 FILES = {
