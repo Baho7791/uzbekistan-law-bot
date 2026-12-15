@@ -37,11 +37,11 @@ ARTICLES_CACHE = {}
 
 
 def parse_articles(text):
-    pattern = re.compile(r'(?:^|\n)\s*Статья\s+(\d+(?:-\d+)?)\s*[\.\-\u2013\u2014]', re.MULTILINE)
+    pattern = re.compile(r'(?im)^\s*статья\s+(\d+(?:\s*[-–—]\s*\d+)?)\s*[.:\-–—\n]')
     matches = list(pattern.finditer(text))
     articles = {}
     for i, m in enumerate(matches):
-        num = m.group(1)
+        num = m.group(1).replace(' ', '')
         start = m.start()
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
         articles[num] = text[start:end].strip()
@@ -57,8 +57,13 @@ async def load_all():
                     if resp.status == 200:
                         text = await resp.text()
                         ARTICLES_CACHE[doc_key] = parse_articles(text)
-            except Exception:
-                pass
+                        print(f"DEBUG {filename}: len={len(text)} articles={len(ARTICLES_CACHE[doc_key])}")
+                        if not ARTICLES_CACHE[doc_key]:
+                            print(f"DEBUG {filename} HEAD: {text[:300]!r}")
+                    else:
+                        print(f"DEBUG {filename}: HTTP {resp.status}")
+            except Exception as e:
+                print(f"DEBUG {filename} ERROR: {e}")
 
 
 def split_long(text, max_len=4000):
