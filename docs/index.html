@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kodeks Kompas — Подписка</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { font-family: -apple-system, sans-serif; margin: 0; padding: 16px; background: #f5f5f5; }
+        h1 { text-align: center; font-size: 22px; margin: 8px 0; }
+        .subtitle { text-align: center; color: #666; font-size: 13px; margin-bottom: 16px; }
+        .card { background: #fff; border-radius: 12px; padding: 16px; margin: 10px 0; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+        .card h3 { margin: 0 0 8px 0; font-size: 17px; }
+        .price { font-size: 28px; font-weight: bold; color: #2b82d4; margin: 6px 0 10px 0; }
+        .btn { width: 100%; padding: 13px; background: #2b82d4; color: #fff; border: none; border-radius: 8px; font-size: 15px; }
+        .badge { background: #ffd700; color: #000; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-left: 6px; vertical-align: middle; }
+        .info { text-align: center; color: #888; font-size: 12px; margin-top: 16px; }
+    </style>
+</head>
+<body>
+    <h1>📚 Kodeks Kompas</h1>
+    <div class="subtitle">Доступ ко всем кодексам Узбекистана</div>
+
+    <div class="card">
+        <h3>Месяц</h3>
+        <div class="price">$5</div>
+        <button class="btn" onclick="pay('month')">Оформить</button>
+    </div>
+
+    <div class="card">
+        <h3>Полгода <span class="badge">-17%</span></h3>
+        <div class="price">$25</div>
+        <button class="btn" onclick="pay('halfyear')">Оформить</button>
+    </div>
+
+    <div class="card">
+        <h3>Год <span class="badge">-25%</span></h3>
+        <div class="price">$45</div>
+        <button class="btn" onclick="pay('year')">Оформить</button>
+    </div>
+
+    <div class="info">Оплата через Payme / Click<br>скоро будет доступна</div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        function pay(plan) {
+            const names = { month: 'Месяц', halfyear: 'Полгода', year: 'Год' };
+            tg.showAlert('Тариф: ' + names[plan] + '\nОплата через Payme/Click будет добавлена в следующем обновлении.');
+        }
+    </script>
+</body>
+</html>
