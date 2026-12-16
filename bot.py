@@ -51,6 +51,13 @@ LANG_FILES = {
     },
 }
 
+MAX_ARTICLE = {
+    "constitution": 200,
+    "civil_code_part1": 400,
+    "civil_code_part2": 1300,
+    "criminal_code": 300,
+}
+
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
 
@@ -69,23 +76,32 @@ def strip_html(text):
     return text
 
 
-def parse_articles(text):
+def parse_articles(text, doc_key):
+    max_num = MAX_ARTICLE.get(doc_key, 1000)
     article_pattern = re.compile(
-        r'(?im)^\s*(?:Статья\s+(\d+(?:[\u2013\u2014-]\d+)?)\b|(\d+(?:[\u2013\u2014-]\d+)?)\s*-\s*(?:modda|модда)\b)'
+        r'(?im)^\s*(?:Статья\s+(\d{1,4}(?:[\u2013\u2014-]\d{1,3})?)\b|(\d{1,4}(?:[\u2013\u2014-]\d{1,3})?)\s*-\s*(?:modda|модда)\b)'
     )
     boundary_pattern = re.compile(
-        r'(?im)^\s*(?:Глава|Раздел|[IVXLC\d]+\s+bob\b|[A-Zʻʼ\u02bb\']+\s+BO[ʻʼ\u02bb\']LIM\b)'
+        r'(?im)^\s*(?:Глава|Раздел|[IVXLC\d]+\s+bob\b|[A-Z\u02bb\u02bc\u2018\u2019]+\s+BO[\u02bb\u02bc\u2018\u2019]LIM\b)'
     )
 
-    article_matches = list(article_pattern.finditer(text))
+    article_matches = []
+    for m in article_pattern.finditer(text):
+        raw = m.group(1) or m.group(2)
+        raw = raw.replace('\u2013', '-').replace('\u2014', '-')
+        try:
+            base = int(raw.split('-')[0])
+        except ValueError:
+            continue
+        if base <= max_num:
+            article_matches.append((m, raw))
+
     boundary_matches = list(boundary_pattern.finditer(text))
 
     articles = {}
-    for i, m in enumerate(article_matches):
-        num = m.group(1) or m.group(2)
-        num = num.replace('\u2013', '-').replace('\u2014', '-')
+    for i, (m, num) in enumerate(article_matches):
         start = m.start()
-        end = article_matches[i + 1].start() if i + 1 < len(article_matches) else len(text)
+        end = article_matches[i + 1][0].start() if i + 1 < len(article_matches) else len(text)
         for b in boundary_matches:
             if b.start() > start and b.start() < end:
                 end = b.start()
@@ -118,7 +134,7 @@ async def load_all():
                         if resp.status == 200:
                             raw = await resp.text()
                             text = strip_html(raw)
-                            articles = parse_articles(text)
+                            articles = parse_articles(text, doc_key)
                             ARTICLES_CACHE[lang][doc_key] = articles
                             cnt, lo, hi = article_stats(articles)
                             print(f"DEBUG {path}: articles={cnt} range={lo}-{hi}", flush=True)
@@ -155,7 +171,6 @@ def get_reply_kb():
 
 
 def doc_label(lang, doc_key):
-    """Кнопка с названием документа и диапазоном статей."""
     name = LANG_FILES[lang][doc_key][0]
     cnt, lo, hi = article_stats(ARTICLES_CACHE[lang].get(doc_key, {}))
     if lo and hi:
@@ -164,7 +179,6 @@ def doc_label(lang, doc_key):
 
 
 def get_menu_kb(lang):
-    docs = LANG_FILES[lang]
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=f"📜 {doc_label(lang, 'constitution')}", callback_data="doc:constitution")],
         [InlineKeyboardButton(text=f"📕 {doc_label(lang, 'civil_code_part1')}", callback_data="doc:civil_code_part1")],
@@ -195,8 +209,7 @@ async def start(message: types.Message):
         parse_mode="Markdown",
     )
     await message.answer(
-        f"Выберите документ ({LANG_NAMES[lang]}).\n"
-        f"В скобках — диапазон статей:",
+        f"Выберите документ ({LANG_NAMES[lang]}).\nВ скобках — диапазон статей:",
         reply_markup=get_menu_kb(lang),
     )
 
