@@ -7,6 +7,10 @@ from flask import Flask
 import aiohttp
 from aiogram import Bot, Dispatcher, types
 from aiogram.filters import Command
+from aiogram.types import (
+    ReplyKeyboardMarkup, KeyboardButton,
+    InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo,
+)
 
 app = Flask('bot')
 
@@ -21,8 +25,12 @@ def run_flask():
     app.run(host='0.0.0.0', port=port)
 
 
+# === ЗАМЕНИ НА СВОЙ РЕАЛЬНЫЙ ТОКЕН ===
 TOKEN = "9260971850:AAEHathq4dxXXBomsI_vmafozg6o2L-TUBs"
+# ======================================
+
 GITHUB_RAW = "https://raw.githubusercontent.com/Baho7791/uzbekistan-law-bot/main/laws_data/ru/"
+MINI_APP_URL = "https://baho7791.github.io/uzbekistan-law-bot/"
 
 FILES = {
     "constitution": ("Конституция", "constitution_ru.txt"),
@@ -79,8 +87,7 @@ async def load_all():
                         text = strip_html(raw)
                         articles = parse_articles(text)
                         ARTICLES_CACHE[doc_key] = articles
-                        sample = list(articles.keys())[:5]
-                        print(f"DEBUG {filename}: articles={len(articles)} sample={sample}")
+                        print(f"DEBUG {filename}: articles={len(articles)}")
                     else:
                         print(f"DEBUG {filename}: HTTP {resp.status}")
             except Exception as e:
@@ -102,8 +109,18 @@ def split_long(text, max_len=4000):
     return parts
 
 
+def get_reply_kb():
+    return ReplyKeyboardMarkup(
+        keyboard=[[
+            KeyboardButton(text="📚 Меню"),
+            KeyboardButton(text="💳 Подписка"),
+        ]],
+        resize_keyboard=True,
+        persistent=True,
+    )
+
+
 def get_menu_kb():
-    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📜 Конституция", callback_data="doc:constitution")],
         [InlineKeyboardButton(text="📕 ГК часть 1", callback_data="doc:civil_code_part1")],
@@ -117,17 +134,26 @@ def get_menu_kb():
 async def start(message: types.Message):
     await message.answer(
         "📚 *Kodeks Kompas* — справочник по законодательству Узбекистана.\n\n"
-        "Выберите документ для поиска:",
-        reply_markup=get_menu_kb(),
-        parse_mode="Markdown"
+        "Используйте кнопки внизу экрана: *📚 Меню* — выбрать документ, *💳 Подписка* — оформить доступ.",
+        reply_markup=get_reply_kb(),
+        parse_mode="Markdown",
     )
+    await message.answer("Выберите документ для поиска:", reply_markup=get_menu_kb())
 
 
-@dp.message(Command("menu"))
-async def menu(message: types.Message):
+@dp.message(lambda m: m.text == "📚 Меню")
+async def menu_button(message: types.Message):
+    await message.answer("Выберите документ для поиска:", reply_markup=get_menu_kb())
+
+
+@dp.message(lambda m: m.text == "💳 Подписка")
+async def subscribe_button(message: types.Message):
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="💳 Открыть тарифы", web_app=WebAppInfo(url=MINI_APP_URL))]
+    ])
     await message.answer(
-        "Выберите документ для поиска:",
-        reply_markup=get_menu_kb()
+        "Оформите подписку на доступ ко всем кодексам:",
+        reply_markup=kb,
     )
 
 
@@ -135,15 +161,11 @@ async def menu(message: types.Message):
 async def on_doc_choice(callback: types.CallbackQuery):
     doc_key = callback.data.split(":", 1)[1]
     USER_CHOICE[callback.from_user.id] = doc_key
-    if doc_key == "all":
-        name = "Все документы"
-    else:
-        name = FILES[doc_key][0]
+    name = "Все документы" if doc_key == "all" else FILES[doc_key][0]
     await callback.message.edit_text(
-        f"✅ Выбран документ: *{name}*\n\n"
-        f"Введите номер статьи (например, 15).\n\n"
-        f"Сменить документ: /menu",
-        parse_mode="Markdown"
+        f"✅ Выбран документ: *{name}*\n\nВведите номер статьи (например, 15).\n\n"
+        f"Сменить: кнопка *📚 Меню* внизу.",
+        parse_mode="Markdown",
     )
     await callback.answer()
 
@@ -152,7 +174,7 @@ async def on_doc_choice(callback: types.CallbackQuery):
 async def search(message: types.Message):
     query = message.text.strip()
     if not query.isdigit():
-        await message.answer("Пожалуйста, введите номер статьи цифрами. /menu — сменить документ")
+        await message.answer("Введите номер статьи цифрами. Кнопка *📚 Меню* — выбрать документ.")
         return
 
     if not ARTICLES_CACHE:
@@ -163,10 +185,7 @@ async def search(message: types.Message):
             return
 
     choice = USER_CHOICE.get(message.from_user.id, "all")
-    if choice == "all":
-        docs_to_search = list(FILES.keys())
-    else:
-        docs_to_search = [choice]
+    docs_to_search = list(FILES.keys()) if choice == "all" else [choice]
 
     found_any = False
     for doc_key in docs_to_search:
@@ -180,7 +199,7 @@ async def search(message: types.Message):
             await asyncio.sleep(0.3)
 
     if not found_any:
-        await message.answer(f"❌ Статья {query} не найдена. /menu — сменить документ")
+        await message.answer(f"❌ Статья {query} не найдена. Кнопка *📚 Меню* — сменить документ.")
 
 
 async def main():
